@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+*.ipa
+*.mobileprovision
+/SideScroll-source.zip
+SideScrollTweak.dylib
+SideScrollPager.dylib

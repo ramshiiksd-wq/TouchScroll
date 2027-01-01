@@ -1,0 +1,32 @@
+name: Build SideScroll dylib
+on:
+  push:
+    branches: [sidescroll-build]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 16 (Swift 6)
+        run: |
+          ls /Applications | grep -i Xcode || true
+          sudo xcode-select -s /Applications/Xcode_16.app || sudo xcode-select -s /Applications/Xcode.app
+          xcrun swiftc --version
+          xcrun --sdk iphoneos --show-sdk-path
+      - name: Build dylib
+        run: |
+          cd sidescroll
+          bash build-tweak.sh
+      - name: Verify output
+        run: |
+          file sidescroll/SideScrollTweak.dylib
+          ls -la sidescroll/SideScrollTweak.dylib
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideScrollTweak-dylib
+          path: sidescroll/SideScrollTweak.dylib
+          if-no-files-found: error
