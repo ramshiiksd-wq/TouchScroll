@@ -1,4 +1,29 @@
 {
   "name": "TouchScroll Lab",
-  "description": "Diagnostic source for investigating Camera Control events on JinSB."
+  "description": "Diagnostic source for investigating Camera Control events on JinSB.",
+  "packages": [
+    {
+      "id": "com.touchscroll.discovery",
+      "name": "TouchScroll Discovery Probe",
+      "version": "0.1.0",
+      "author": "TouchScroll",
+      "description": "Logs SpringBoard button-event and capture-button class information. Diagnostic only; does not scroll or remap Camera Control.",
+      "section": "Utilities",
+      "prefs": [
+        {
+          "key": "inspectClasses",
+          "title": "Inspect capture-button classes",
+          "kind": "switch",
+          "default": true
+        },
+        {
+          "key": "watchPhysicalEvents",
+          "title": "Watch physical button events",
+          "kind": "switch",
+          "default": true
+        }
+      ],
+      "script": "// TouchScroll Discovery Probe — JinSB 2.3.0\n// Diagnostic only. This does NOT remap Camera Control or inject scroll gestures.\n// It gathers the SpringBoard class/method information needed to identify the\n// correct iOS-private event path before implementing the real tweak.\n\nfunction safeLog(label, value) {\n  try { log(\"[TouchScroll] \" + label + \": \" + String(value)); }\n  catch (e) { log(\"[TouchScroll] \" + label + \": <unprintable>\"); }\n}\n\nfunction inspectClass(name) {\n  try {\n    const c = cls(name);\n    if (!c) {\n      log(\"[TouchScroll] class missing: \" + name);\n      return;\n    }\n    safeLog(name + \" methods\", c._shortMethodDescription());\n    safeLog(name + \" ivars\", c._ivarDescription());\n  } catch (e) {\n    log(\"[TouchScroll] inspect failed for \" + name + \": \" + e);\n  }\n}\n\nfunction inspect() {\n  if (!pref(\"inspectClasses\")) return;\n  // Known capture-button-related class names seen in SpringBoard symbol data.\n  [\n    \"SpringBoard\",\n    \"SBCaptureHardwareButtonAppActivator\",\n    \"SBCaptureButtonRestrictionServer\",\n    \"SBCaptureButtonRestrictionCoordinator\",\n    \"SBCaptureButtonCoachingHUDViewController\",\n    \"SBHardwareButtonEvent\",\n    \"SBPressGestureRecognizer\"\n  ].forEach(inspectClass);\n}\n\ninspect();\nonPrefs(inspect);\n\n// Older/general SpringBoard physical-button route. If this selector exists,\n// log the event and pass it through unchanged. Camera Control may use a\n// different path, so absence of events does not prove the hardware is unseen.\nif (pref(\"watchPhysicalEvents\")) {\n  try {\n    hook(\"SpringBoard\", \"_handlePhysicalButtonEvent:\", (self, orig, event) => {\n      try {\n        safeLog(\"physical event class\", event ? event.class() : \"nil\");\n        safeLog(\"physical event\", event);\n        if (event && event.allPresses) {\n          safeLog(\"allPresses\", event.allPresses());\n        }\n      } catch (e) {\n        log(\"[TouchScroll] event decode error: \" + e);\n      }\n      return orig(event);\n    });\n    log(\"[TouchScroll] installed pass-through physical-event observer\");\n  } catch (e) {\n    log(\"[TouchScroll] physical-event hook unavailable: \" + e);\n  }\n}\n\nlog(\"[TouchScroll] probe loaded; no button behavior has been changed.\");\n"
+    }
+  ]
 }
