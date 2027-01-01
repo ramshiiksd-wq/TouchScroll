@@ -413,25 +413,25 @@
     /// centre, then the largest visible horizontal scroll view. Used by page mode
     /// for left/right so carousels win instead of the vertical feed.
     static func findHorizontal(in window: UIWindow) -> Target? {
+      // Only treat a horizontal scroll view as a carousel when it is nested
+      // INSIDE a vertical scroll view (a feed). A top-level horizontal pager is
+      // navigation — the tab switcher, or the pager that holds Reels — and must
+      // not be hijacked, so the vertical content wins there instead.
       let center = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
       var hit = window.hitTest(center, with: nil)
+      var horizontal: Target?
       while let view = hit {
-        if let scroll = view as? UIScrollView, let target = Target(scroll, in: window),
-          !target.vertical
-        {
-          return target
+        if let scroll = view as? UIScrollView, let target = Target(scroll, in: window) {
+          if target.vertical {
+            // Reached the enclosing vertical content. Use the inner horizontal
+            // carousel if we found one; otherwise let the vertical content win.
+            return horizontal
+          }
+          if horizontal == nil { horizontal = target }
         }
         hit = view.superview
       }
-      var horizontal: (target: Target, area: CGFloat)?
-      visit(window) { view in
-        guard let scroll = view as? UIScrollView, let target = Target(scroll, in: window),
-          !target.vertical
-        else { return }
-        let area = visibleArea(scroll, in: window)
-        if area > (horizontal?.area ?? 0) { horizontal = (target, area) }
-      }
-      return horizontal?.target
+      return nil
     }
 
     init?(_ view: UIScrollView, in window: UIWindow) {
