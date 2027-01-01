@@ -1,65 +1,75 @@
-// TouchScroll Discovery Probe — JinSB 2.3.0
-// Diagnostic only. This does NOT remap Camera Control or inject scroll gestures.
-// It gathers the SpringBoard class/method information needed to identify the
-// correct iOS-private event path before implementing the real tweak.
+// TouchScroll Discovery Probe v0.2 — JinSB
+// Diagnostic only. Does NOT scroll or remap anything.
+// v0.1 confirmed Camera Control arrives via _handlePhysicalButtonEvent: as
+// UIPressesEvent (press types 102/104, force 0/1). That path has press on/off
+// but NO slide direction. v0.2 hunts for a slide/translation value on the
+// capture gesture recognizers so the real tweak can map slide -> scroll.
 
-function safeLog(label, value) {
-  try { log("[TouchScroll] " + label + ": " + String(value)); }
-  catch (e) { log("[TouchScroll] " + label + ": <unprintable>"); }
+function L(s){ try { log("[TouchScroll] " + s); } catch (e) {} }
+
+function prop(obj, sel){
+  try { if (obj && typeof obj[sel] === "function") return obj[sel](); } catch (e) {}
+  return undefined;
 }
 
-function inspectClass(name) {
+function inspectClass(name){
   try {
     const c = cls(name);
-    if (!c) {
-      log("[TouchScroll] class missing: " + name);
-      return;
-    }
-    safeLog(name + " methods", c._shortMethodDescription());
-    safeLog(name + " ivars", c._ivarDescription());
-  } catch (e) {
-    log("[TouchScroll] inspect failed for " + name + ": " + e);
-  }
+    if (!c) { L("class missing: " + name); return; }
+    L(name + " methods: " + c._shortMethodDescription());
+    L(name + " ivars: " + c._ivarDescription());
+  } catch (e) { L("inspect failed " + name + ": " + e); }
 }
 
-function inspect() {
+function inspect(){
   if (!pref("inspectClasses")) return;
-  // Known capture-button-related class names seen in SpringBoard symbol data.
-  [
-    "SpringBoard",
-    "SBCaptureHardwareButtonAppActivator",
-    "SBCaptureButtonRestrictionServer",
-    "SBCaptureButtonRestrictionCoordinator",
-    "SBCaptureButtonCoachingHUDViewController",
-    "SBHardwareButtonEvent",
-    "SBPressGestureRecognizer"
-  ].forEach(inspectClass);
+  ["SBCaptureHardwareButtonAppActivator",
+   "SBCaptureButtonRestrictionCoordinator",
+   "SBPressGestureRecognizer",
+   "SBHardwareButtonEvent"].forEach(inspectClass);
 }
-
 inspect();
 onPrefs(inspect);
 
-// Older/general SpringBoard physical-button route. If this selector exists,
-// log the event and pass it through unchanged. Camera Control may use a
-// different path, so absence of events does not prove the hardware is unseen.
+// Compact per-press line (readable slide curve) + slide-value hunt.
+const SLIDE_SELS = ["value","translation","progress","fractionComplete","offset",
+                    "zOffset","location","velocity","slideOffset","delta",
+                    "cameraControlOffset","scrubValue","_currentValue"];
+const RECOGNIZERS = ["SBPressGestureRecognizer","SBCaptureHardwareButtonAppActivator",
+                     "SBCaptureButtonRestrictionCoordinator"];
+
+function huntSlide(){
+  RECOGNIZERS.forEach(function(cn){
+    try {
+      const arr = views(cn);
+      for (let i = 0; i < arr.length; i++){
+        const o = arr[i], found = [];
+        SLIDE_SELS.forEach(function(s){
+          const v = prop(o, s);
+          if (v !== undefined && v !== null) found.push(s + "=" + v);
+        });
+        if (found.length) L(cn + "#" + i + " " + found.join(" "));
+      }
+    } catch (e) {}
+  });
+}
+
 if (pref("watchPhysicalEvents")) {
   try {
     hook("SpringBoard", "_handlePhysicalButtonEvent:", (self, orig, event) => {
       try {
-        safeLog("physical event class", event ? event.class() : "nil");
-        safeLog("physical event", event);
-        if (event && event.allPresses) {
-          safeLog("allPresses", event.allPresses());
+        const presses = event && event.allPresses ? event.allPresses() : null;
+        if (presses) for (let i = 0; i < presses.length; i++){
+          const p = presses[i];
+          L("press type=" + prop(p,"type") + " phase=" + prop(p,"phase") +
+            " force=" + prop(p,"force"));
         }
-      } catch (e) {
-        log("[TouchScroll] event decode error: " + e);
-      }
+        huntSlide();
+      } catch (e) { L("decode error: " + e); }
       return orig(event);
     });
-    log("[TouchScroll] installed pass-through physical-event observer");
-  } catch (e) {
-    log("[TouchScroll] physical-event hook unavailable: " + e);
-  }
+    L("v0.2 observer installed — watching presses + hunting slide value");
+  } catch (e) { L("physical-event hook unavailable: " + e); }
 }
 
-log("[TouchScroll] probe loaded; no button behavior has been changed.");
+L("probe v0.2 loaded; no button behavior changed.");
