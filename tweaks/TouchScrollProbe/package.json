@@ -1,0 +1,22 @@
+{
+  "id": "com.touchscroll.discovery",
+  "name": "TouchScroll Discovery Probe",
+  "version": "0.1.0",
+  "author": "TouchScroll",
+  "description": "Logs SpringBoard button-event and capture-button class information. Diagnostic only; does not scroll or remap Camera Control.",
+  "section": "Utilities",
+  "prefs": [
+    {
+      "key": "inspectClasses",
+      "title": "Inspect capture-button classes",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "watchPhysicalEvents",
+      "title": "Watch physical button events",
+      "kind": "switch",
+      "default": true
+    }
+  ]
+}
