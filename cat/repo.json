@@ -1,0 +1,15 @@
+{
+ "name": "Playful Cat",
+ "description": "A cute cat that hops along your dock, bouncing over the icons.",
+ "packages": [
+  {
+   "id": "com.play.catdock",
+   "name": "Playful Cat",
+   "version": "1.0.0",
+   "author": "you",
+   "description": "A cute cat runs across the dock and jumps over each icon. Purely visual — nothing is changed. Toggle off + respring to remove.",
+   "section": "SpringBoard",
+   "script": "// Playful Cat — jinsb (SpringBoard)\n// A cute cat hops along the dock, bouncing over your icons. Purely visual.\n(function () {\n  \"use strict\";\n  function L(s) { try { log(\"[Cat] \" + s); } catch (e) {} }\n\n  var SIZE = 44;            // cat emoji size\n  var HOP = SIZE * 1.25;    // jump height\n  var HOPS = 6;             // bounces across the dock\n  var HOP_SECONDS = 0.42;   // time per bounce (smaller = faster)\n  var FPS = 60, dt = 1 / FPS;\n  var sz = SIZE * 1.7;      // label box\n\n  // Biggest visible non-keyboard window = SpringBoard's main window.\n  function host() {\n    var ws = cls(\"UIWindow\").allWindowsIncludingInternalWindows_onlyVisibleWindows_(true, false);\n    var best = null, area = 0;\n    for (var i = 0; i < ws.length; i++) {\n      try {\n        var w = ws[i], b = w.bounds(), a = b[2] * b[3], n = \"\" + w.class().description();\n        if (a > area && n.indexOf(\"Keyboard\") < 0) { best = w; area = a; }\n      } catch (e) {}\n    }\n    return best;\n  }\n\n  var win = host();\n  if (!win) { L(\"no host window\"); return; }\n  var b = win.bounds(), W = b[2], H = b[3];\n  var dockY = H - 84, marginX = 48;\n\n  // Remove a previous cat if this re-ran.\n  try { var old = win.viewWithTag_(0x4341); if (old) old.removeFromSuperview(); } catch (e) {}\n\n  var cat = cls(\"UILabel\").alloc().init();\n  cat.setText_(\"\\uD83D\\uDC31\");                 // 🐱\n  cat.setFont_(cls(\"UIFont\").systemFontOfSize_(SIZE));\n  cat.setTextAlignment_(1);\n  cat.setUserInteractionEnabled_(false);\n  cat.setTag_(0x4341);\n  cat.setFrame_([marginX - sz / 2, dockY - sz / 2, sz, sz]);\n  win.addSubview_(cat);\n  try { win.bringSubviewToFront_(cat); } catch (e) {}\n\n  var span = (W - 2 * marginX) / HOPS;\n  var idx = 0, dir = 1, p = 0;\n\n  every(dt, function () {\n    try {\n      p += dt / HOP_SECONDS;\n      if (p >= 1) {\n        p = 0; idx += dir;\n        if (idx >= HOPS) { idx = HOPS; dir = -1; }\n        else if (idx <= 0) { idx = 0; dir = 1; }\n      }\n      var x0 = marginX + idx * span;\n      var x = x0 + dir * span * p;\n      var y = dockY - HOP * 4 * p * (1 - p);     // parabola: up then down\n      cat.setFrame_([x - sz / 2, y - sz / 2, sz, sz]);\n    } catch (e) { L(\"err \" + e); }\n  });\n  L(\"cat running across the dock\");\n})();\n"
+  }
+ ]
+}
